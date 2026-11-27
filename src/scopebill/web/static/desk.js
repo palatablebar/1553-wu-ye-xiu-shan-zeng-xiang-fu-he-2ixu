@@ -129,6 +129,19 @@ function showDetail() {
         }});
         card.append(plan);
     }
+    if (panel.payment_rows?.length) {
+        const pay = node('details',undefined,'rejected');
+        pay.append(node('summary',`增项付款单 · ${panel.payment_rows.length} 张`));
+        showTables(pay,panel.payment_rows,{linkKey:'关联单据',choose: record => {
+            const ticket = ledger.rows.find(item => item.key === record['关联单据']);
+            if (ticket) inspect(ticket);
+        }});
+        card.append(pay);
+    }
+    if (panel.payment_ledger?.length) {
+        card.append(node('h3','保函余额对账','inner-heading'));
+        showTables(card,panel.payment_ledger);
+    }
     showTables(card,panel.records);
     if (panel.errors.length > 0) {
         const rejected = node('details',undefined,'rejected');

@@ -9,6 +9,7 @@ from flask.views import MethodView
 from werkzeug.exceptions import BadRequest, UnsupportedMediaType, RequestEntityTooLarge
 
 from .pipeline import DISPLAY, MODULES, execute, open_fixture, preview
+from .price_evidence import payment
 
 app=Flask(__name__,static_folder='web/static',template_folder='web/templates')
 app.config['MAX_CONTENT_LENGTH']=1500000
@@ -24,13 +25,17 @@ def limits(capacity=12,strategy='balanced'):
 def public_plan(payload):
     if not isinstance(payload,dict):
         raise ValueError('须为 JSON 对象')
-    legal={'records','as_of','capacity','strategy'} if 'records' in payload else {'capacity','strategy'}
+    legal={'records','as_of','capacity','strategy','payments','guarantees','recoveries'} if 'records' in payload else {'capacity','strategy'}
     if payload.keys()-legal:
         raise ValueError('单据字段未登记')
     options=limits(payload.get('capacity',12),payload.get('strategy','balanced'))
     if 'records' not in payload:
         return preview(options.capacity,options.strategy)
-    return execute(payload['records'],options.capacity,options.strategy,as_of=payload.get('as_of',96))
+    prior=payment.decode_orders(payload.get('payments') or ())
+    guarantees=None if payload.get('guarantees') is None else payment.decode_guarantees(payload['guarantees'])
+    recoveries=None if payload.get('recoveries') is None else payment.decode_recoveries(payload['recoveries'])
+    return execute(payload['records'],options.capacity,options.strategy,as_of=payload.get('as_of',96),
+                   prior_payments=prior,guarantees=guarantees,recoveries=recoveries)
 
 
 class WorkbenchView(MethodView):

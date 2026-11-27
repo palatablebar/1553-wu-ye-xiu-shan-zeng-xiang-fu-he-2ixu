@@ -10,6 +10,7 @@ from .addendum_replay import service as calibration_service
 from .building_portfolio import service as monitor_service
 from .survey_budget import service as dispatch_service
 from .price_evidence import service as audit_service
+from .price_evidence import payment as payment_service
 from .approval_dates import contracts as window_contract
 
 PRESET = Path(__file__).resolve().parents[2] / 'sample_data' / 'variation_forms_sample.json'
@@ -105,7 +106,8 @@ def calibrate_cell(source, oversight):
     return parameters,verified,output
 
 
-def execute(documents, capacity=12, mode='balanced', *, as_of=96):
+def execute(documents, capacity=12, mode='balanced', *, as_of=96, prior_payments=(),
+            guarantees=None, recoveries=None):
     intake, windows, state = worksheet(documents,as_of)
     features = feature_service.transform_windows(windows,state)
     kernel, fitted_calibration, (recent, shift) = calibrate_cell(features, state)
@@ -132,6 +134,12 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
     sector = calibration_service.sector_replay(evaluated, 0.5)
     operating_shift = monitor_service.shop_floor_shift(features.train, features.live)
     field_evidence = audit_service.sign_field_evidence(row_list, allocation)
+    history = windows.train + windows.calibration + windows.replay
+    payments = payment_service.sign_payments(
+        row_list,
+        payment_service.sample_guarantees() if guarantees is None else guarantees,
+        payment_service.sample_recoveries(history) if recoveries is None else recoveries,
+        as_of, prior=prior_payments)
     features_glance = feature_service.feature_evidence(state) + feature_service.measure_review(features)
     weight_rows = [{'量测': key, '取值': value} for key, value in kernel.evidence]
     ignored = [issue.evidence() for issue in intake.issues]
@@ -143,8 +151,10 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
         stage_at(4, f'{fitted_calibration.method} · {performance.status} · {performance.count} 条回放实绩', calibration_service.calibration_evidence(performance) + [overtime] + sector),
         stage_at(5, f'{drift.status} · {len(drift.domain)} 张单据需外推判读', monitor_service.shift_evidence(drift, coverage) + operating_shift),
         stage_at(6, f'本班占用 {allocation.capacity-allocation.balance} / {allocation.capacity} 个工位单位', dispatch_service.action_evidence(allocation) + dispatch_service.operating_group(checked_live, allocation)),
-        stage_at(7, f'处置凭证 {closed.stamp} · 额度守恒', audit_service.reconciliation_evidence(closed) + field_evidence['执行业务单']),
+        stage_at(7, f'处置凭证 {closed.stamp} · 付款单 {payments.newly_issued} 张 · 保函对账', audit_service.reconciliation_evidence(closed) + payment_service.reconciliation_evidence(payments) + field_evidence['执行业务单']),
     ]
+    details[7]['payment_ledger'] = payment_service.ledger_evidence(payments)
+    details[7]['payment_rows'] = payment_service.payment_evidence(payments)
     details[6]['operating_rows'] = operating_rows
     details[6]['operating_title'] = '增项附件核对单'
     points = [{'label': row['key'], 'value': row['estimate'], 'state': row['state'], 'zone': row['zone'],
@@ -169,7 +179,16 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
  'photos': ('抽验影像证据', '张'),
  'quote_age': ('报价生效天数', '天'),
  'works': ('作业项数', '项'),
- 'vendor_lag': ('施工方回应', 'h')}, 'metrics': overview, 'performance': replay_metrics(performance), 'rows': row_list, 'series': points}
+ 'vendor_lag': ('施工方回应', 'h')}, 'metrics': overview, 'performance': replay_metrics(performance), 'rows': row_list, 'series': points,
+              'payments': {'stamp': payments.stamp, 'model': payments.model.method,
+                           'upper_rate': payments.model.upper_rate, 'floor_rate': payments.model.floor_rate,
+                           'rates': dict(payments.model.rates), 'train': payments.model.train,
+                           'calibration': payments.model.calibration,
+                           'excluded': [{'实绩': key, '原因': code} for key, code in payments.model.excluded],
+                           'newly_issued': payments.newly_issued, 'total_claim': payments.total_claim,
+                           'total_paid': payments.total_paid, 'total_loss_bound': payments.total_loss_bound,
+                           'guarantees': payment_service.ledger_evidence(payments),
+                           'orders': payment_service.encode_orders(payments)}}
     return overview_report
 
 

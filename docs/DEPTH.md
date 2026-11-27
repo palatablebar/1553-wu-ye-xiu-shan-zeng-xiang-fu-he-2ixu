@@ -16,6 +16,7 @@ AI/ML · 传统ML · 中型
 | M6 | 项目分组 | 差异定位和外推审查 | `src/scopebill/building_portfolio/service.py` | `tests/test_building_portfolio.py` |
 | M7 | 复量预算 | 硬规则与额度分配 | `src/scopebill/survey_budget/service.py` | `tests/test_survey_budget.py` |
 | M8 | 价证登记 | 单据及额度证据 | `src/scopebill/price_evidence/service.py` | `tests/test_price_evidence.py` |
+| M9 | 增项付款单 | 付款签发、保函对账与损失上界 | `src/scopebill/price_evidence/payment.py` | `tests/test_payment_orders.py` |
 
 ## 深度登记
 
@@ -30,3 +31,6 @@ AI/ML · 传统ML · 中型
 | TRAP-44 | 校准样本不足 | 分派前转人工判读并保留原因 | `src/scopebill/addendum_replay/service.py` | `tests/test_addendum_replay.py::test_empty_calibration_requires_review` |
 | TRAP-53 | 单条推断与混批 | 复用冻结参数，各条估计完全一致 | `src/scopebill/change_scorecard/service.py` | `tests/test_change_scorecard.py::test_input_batch_invariance` |
 | TRAP-54 | 特征版本与模型不配对 | 拒绝继续推断并要求重拟合 | `src/scopebill/change_scorecard/service.py` | `tests/test_change_scorecard.py::test_mismatched_model_input_version_fails` |
+| TRAP-55 | 追偿实绩晚于封窗到账 | 记 `LATE_ARRIVAL` 隔离，不作训练标签 | `src/scopebill/price_evidence/payment.py` | `tests/test_payment_orders.py::test_late_arrival_after_window_close_is_never_a_label` |
+| TRAP-56 | 共用保函额度被多笔付款重复占用 | 已付未结上界 + 拟付款上界 + 结余 = 有效余额 | `src/scopebill/price_evidence/payment.py` | `tests/test_payment_orders.py::test_shared_guarantee_counts_outstanding_and_new_payments_below_balance` |
+| TRAP-57 | 重跑重复签发付款单 | 沿用已签发单号并锁定占用，`newly_issued` 归零 | `src/scopebill/price_evidence/payment.py` | `tests/test_payment_orders.py::test_rerun_does_not_double_issue_with_prior_receipt` |

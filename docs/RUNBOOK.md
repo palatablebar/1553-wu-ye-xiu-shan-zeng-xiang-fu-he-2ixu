@@ -11,6 +11,8 @@
 
 导入 JSON 对象时 `records` 为 1–2500 条单据，`as_of` 为整数工日；默认第 96 日。额度接受 1–60，策略接受 `balanced` 或 `focus`。入站异常保留于第一环节。整批缺少成熟窗口时响应 422 并给出原因。
 
+`records` 之外还可附带 `guarantees`（保函：`key`、`cohort`、`balance`、`outstanding`、`expiry_day`）、`recoveries`（追偿实绩：`key`、`guarantee`、`day`、`arrival_day`、`paid`、`recovered`）和 `payments`（上一班 `payments.orders` 回传）。省略前两者时退回样例保函与样例追偿实绩；`payments` 用于重跑沿用，避免重复签发。价证登记环节的响应含 `payment_rows`（付款单）与 `payment_ledger`（保函对账）。
+
 ```sh
 docker compose exec -T app python -m scopebill.entry evaluate --input sample_data/variation_forms_sample.json --capacity 9
 ```
